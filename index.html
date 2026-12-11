@@ -1,356 +1,403 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Local AI Chat - Fixed</title>
-    <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        :root {
-            --bg-primary: #0a0a1a; --bg-secondary: #1a1a2e;
-            --text-primary: #e0e0e0; --text-secondary: #a0a0a0;
-            --accent: #667eea;
-            --accent-gradient: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            --border: rgba(255, 255, 255, 0.1);
-            --glass: rgba(255, 255, 255, 0.05);
-        }
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-            background: var(--bg-primary); color: var(--text-primary);
-            display: flex; flex-direction: column; height: 100vh; overflow: hidden;
-        }
-        .header {
-            background: var(--bg-secondary); padding: 12px 16px;
-            border-bottom: 1px solid var(--border);
-            display: flex; align-items: center; justify-content: space-between;
-        }
-        .header-title {
-            font-size: 16px; font-weight: 600;
-            background: var(--accent-gradient);
-            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
-        }
-        .status { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text-secondary); }
-        .status-dot { width: 8px; height: 8px; border-radius: 50%; background: #ef4444; }
-        .status-dot.ready { background: #10b981; }
-        .status-dot.loading { background: #f59e0b; animation: pulse 1.5s infinite; }
-        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
-        
-        .chat-container {
-            flex: 1; overflow-y: auto; padding: 16px;
-            display: flex; flex-direction: column; gap: 12px;
-        }
-        .welcome {
-            display: flex; flex-direction: column; align-items: center; justify-content: center;
-            height: 100%; text-align: center; gap: 16px; padding: 20px;
-            transition: opacity 0.5s ease;
-        }
-        .welcome.hidden { opacity: 0; pointer-events: none; display: none; }
-        .welcome-icon {
-            width: 70px; height: 70px; background: var(--accent-gradient);
-            border-radius: 18px; display: flex; align-items: center; justify-content: center; font-size: 36px;
-        }
-        .welcome-title {
-            font-size: 22px; font-weight: 700;
-            background: var(--accent-gradient);
-            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
-        }
-        .welcome-subtitle { color: var(--text-secondary); font-size: 13px; line-height: 1.5; max-width: 400px; }
-        
-        .model-selector { display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 320px; margin-top: 10px; }
-        .model-btn {
-            background: var(--glass); border: 1px solid var(--border); color: var(--text-primary);
-            padding: 12px 16px; border-radius: 10px; cursor: pointer; font-size: 13px; text-align: left; transition: all 0.2s;
-        }
-        .model-btn:hover { background: var(--accent); }
-        .model-btn.active { background: var(--accent-gradient); border-color: transparent; }
-        .model-btn small { display: block; color: var(--text-secondary); font-size: 11px; margin-top: 3px; }
-        .model-btn.active small { color: rgba(255,255,255,0.8); }
-        
-        .message { display: flex; gap: 10px; padding: 12px; border-radius: 10px; animation: slideIn 0.3s ease; }
-        @keyframes slideIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
-        .message.user { background: var(--accent-gradient); color: white; margin-left: 30px; }
-        .message.ai { background: var(--glass); border: 1px solid var(--border); margin-right: 30px; }
-        .avatar {
-            width: 28px; height: 28px; border-radius: 6px;
-            display: flex; align-items: center; justify-content: center;
-            font-weight: 600; font-size: 12px; flex-shrink: 0;
-        }
-        .user .avatar { background: rgba(255,255,255,0.2); }
-        .ai .avatar { background: var(--accent-gradient); }
-        .message-content { flex: 1; line-height: 1.5; white-space: pre-wrap; word-wrap: break-word; font-size: 14px; }
-        
-        .typing { display: flex; gap: 4px; padding: 8px; }
-        .typing-dot { width: 6px; height: 6px; background: var(--accent); border-radius: 50%; animation: typing 1.4s infinite ease-in-out; }
-        .typing-dot:nth-child(1) { animation-delay: -0.32s; }
-        .typing-dot:nth-child(2) { animation-delay: -0.16s; }
-        @keyframes typing { 0%, 80%, 100% { transform: scale(0); opacity: 0.5; } 40% { transform: scale(1); opacity: 1; } }
-        
-        .input-area { padding: 12px 16px; background: var(--bg-secondary); border-top: 1px solid var(--border); }
-        .input-wrapper { display: flex; gap: 8px; align-items: flex-end; }
-        .input-container {
-            flex: 1; background: var(--glass); border: 1px solid var(--border);
-            border-radius: 10px; padding: 8px 12px; transition: all 0.3s;
-        }
-        .input-container:focus-within { border-color: var(--accent); }
-        textarea {
-            width: 100%; background: transparent; border: none; outline: none;
-            color: var(--text-primary); font-size: 14px; resize: none;
-            max-height: 100px; font-family: inherit; line-height: 1.4;
-        }
-        textarea::placeholder { color: var(--text-secondary); }
-        textarea:disabled { opacity: 0.5; cursor: not-allowed; }
-        .send-btn {
-            background: var(--accent-gradient); border: none; color: white;
-            width: 40px; height: 40px; border-radius: 10px; cursor: pointer;
-            display: flex; align-items: center; justify-content: center;
-        }
-        .send-btn:disabled { opacity: 0.5; cursor: not-allowed; }
-        
-        .loading-overlay {
-            position: fixed; inset: 0; background: rgba(0,0,0,0.92);
-            display: none; align-items: center; justify-content: center;
-            z-index: 1000; flex-direction: column; gap: 16px; padding: 20px;
-        }
-        .loading-overlay.active { display: flex; }
-        .loading-spinner {
-            width: 50px; height: 50px; border: 3px solid var(--border);
-            border-top-color: var(--accent); border-radius: 50%; animation: spin 1s linear infinite;
-        }
-        @keyframes spin { to { transform: rotate(360deg); } }
-        .loading-text { color: var(--text-primary); font-size: 14px; text-align: center; max-width: 300px; }
-        .progress-bar { width: 220px; height: 6px; background: var(--glass); border-radius: 3px; overflow: hidden; }
-        .progress-fill { height: 100%; background: var(--accent-gradient); width: 0%; transition: width 0.3s; }
-        
-        .toast {
-            position: fixed; bottom: 70px; left: 50%; transform: translateX(-50%);
-            background: var(--bg-secondary); border: 1px solid var(--border);
-            padding: 10px 18px; border-radius: 8px; font-size: 12px; display: none; z-index: 2000;
-        }
-        .toast.active { display: block; animation: slideUp 0.3s; }
-        @keyframes slideUp { from { transform: translateX(-50%) translateY(20px); opacity: 0; } to { transform: translateX(-50%) translateY(0); opacity: 1; } }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Code Master Pro - Smart Editor</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+:root {
+  --bg: #0d1117; --bg2: #161b22; --bg3: #21262d;
+  --text: #c9d1d9; --text2: #8b949e; --accent: #58a6ff;
+  --success: #3fb950; --error: #f85149; --warn: #d29922;
+  --border: #30363d;
+}
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  background: var(--bg); color: var(--text);
+  display: flex; flex-direction: column; height: 100vh; overflow: hidden;
+}
+.header {
+  background: var(--bg2); padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+}
+.header-title { font-size: 16px; font-weight: 600; color: var(--accent); }
+.status { font-size: 11px; color: var(--text2); }
+
+.main-container {
+  flex: 1; display: flex; flex-direction: column; overflow: hidden;
+}
+.tabs {
+  display: flex; background: var(--bg2); border-bottom: 1px solid var(--border);
+}
+.tab {
+  flex: 1; padding: 10px; text-align: center; font-size: 12px; font-weight: 600;
+  cursor: pointer; color: var(--text2); border-bottom: 2px solid transparent;
+}
+.tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+.editor-area {
+  flex: 1; display: flex; flex-direction: column; overflow: hidden;
+}
+textarea {
+  flex: 1; width: 100%; background: var(--bg); color: var(--text);
+  border: none; padding: 12px; font-family: 'Courier New', monospace;
+  font-size: 13px; resize: none; outline: none; line-height: 1.5;
+  tab-size: 2;
+}
+textarea::placeholder { color: var(--text2); }
+
+.command-area {
+  background: var(--bg2); border-top: 1px solid var(--border);
+  padding: 12px; display: flex; gap: 8px; align-items: center;
+}
+.cmd-input {
+  flex: 1; background: var(--bg3); border: 1px solid var(--border);
+  color: var(--text); padding: 10px 12px; border-radius: 8px;
+  font-size: 13px; outline: none;
+}
+.cmd-input:focus { border-color: var(--accent); }
+.cmd-btn {
+  background: var(--accent); color: #fff; border: none;
+  padding: 10px 16px; border-radius: 8px; font-weight: 600;
+  cursor: pointer; font-size: 13px; white-space: nowrap;
+}
+.cmd-btn:active { opacity: 0.8; }
+
+.console-area {
+  height: 120px; background: #000; border-top: 1px solid var(--border);
+  overflow-y: auto; padding: 10px; font-family: monospace; font-size: 11px;
+}
+.log { margin-bottom: 4px; line-height: 1.4; }
+.log-info { color: var(--accent); }
+.log-success { color: var(--success); }
+.log-error { color: var(--error); }
+.log-warn { color: var(--warn); }
+
+.quick-actions {
+  display: flex; gap: 6px; padding: 8px 12px; background: var(--bg2);
+  overflow-x: auto; border-bottom: 1px solid var(--border);
+}
+.q-btn {
+  background: var(--bg3); border: 1px solid var(--border); color: var(--text2);
+  padding: 6px 12px; border-radius: 6px; font-size: 11px; cursor: pointer;
+  white-space: nowrap;
+}
+.q-btn:active { background: var(--accent); color: #fff; }
+
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+</style>
 </head>
 <body>
-    <div class="header">
-        <div class="header-title">Local AI Chat</div>
-        <div class="status">
-            <div class="status-dot" id="statusDot"></div>
-            <span id="statusText">Initializing...</span>
-        </div>
-    </div>
 
-    <div class="chat-container" id="chatBox">
-        <div class="welcome" id="welcomeScreen">
-            <div class="welcome-icon">🤖</div>
-            <h1 class="welcome-title">Mobile AI Assistant</h1>
-            <p class="welcome-subtitle" id="welcomeSubtitle">
-                Ye AI aapke phone mein chalta hai. Pehle model select karein, phir chat karein.
-            </p>
-            <div class="model-selector" id="modelSelector">
-                <button class="model-btn active" data-model="smol" onclick="selectModel('smol')">
-                    💡 SmolLM 135M (Recommended)
-                    <small>~150MB • Fast • 2GB RAM</small>
-                </button>
-                <button class="model-btn" data-model="qwen" onclick="selectModel('qwen')">
-                    ⚡ Qwen2 0.5B (Balanced)
-                    <small>~500MB • Smarter • 3GB+ RAM</small>
-                </button>
-            </div>
-        </div>
-    </div>
+<div class="header">
+  <div class="header-title">⚡ Code Master Pro</div>
+  <div class="status" id="lineCount">0 lines</div>
+</div>
 
-    <div class="input-area">
-        <div class="input-wrapper">
-            <div class="input-container">
-                <textarea id="userInput" rows="1" placeholder="AI load hone ke baad yahan type karein..." onkeydown="handleKeyDown(event)" oninput="autoResize(this)" disabled></textarea>
-            </div>
-            <button class="send-btn" id="sendBtn" onclick="sendMessage()" disabled>
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
-            </button>
-        </div>
-    </div>
+<div class="tabs">
+  <div class="tab active" data-tab="input">Input Code</div>
+  <div class="tab" data-tab="output">Output / Result</div>
+</div>
 
-    <div class="loading-overlay" id="loadingOverlay">
-        <div class="loading-spinner"></div>
-        <div class="loading-text" id="loadingText">AI Model load ho raha hai...</div>
-        <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
-    </div>
+<div class="editor-area">
+  <textarea id="inputCode" placeholder="Apna HTML, CSS, ya JS code yahan paste karein... (10,000+ lines bhi handle kar sakta hai)"></textarea>
+  <textarea id="outputCode" placeholder="Yahan processed code aayega..." style="display:none;"></textarea>
+</div>
 
-    <div class="toast" id="toast"></div>
+<div class="quick-actions">
+  <button class="q-btn" onclick="runCommand('fix errors')">🔧 Fix Errors</button>
+  <button class="q-btn" onclick="runCommand('format code')">✨ Format</button>
+  <button class="q-btn" onclick="runCommand('minify')">📦 Minify</button>
+  <button class="q-btn" onclick="runCommand('add comments')">💬 Add Comments</button>
+  <button class="q-btn" onclick="runCommand('analyze')">🔍 Analyze</button>
+</div>
 
-    <script type="module">
-        import { pipeline, env } from 'https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2';
-        env.allowLocalModels = false;
-        env.useBrowserCache = true;
-        env.backends.onnx.wasm.numThreads = 1;
-        env.backends.onnx.wasm.simd = true;
-        window.transformersPipeline = pipeline;
-        window.transformersReady = true;
-    </script>
+<div class="command-area">
+  <input type="text" class="cmd-input" id="cmdInput" placeholder="Command: 'change background to red' ya 'fix errors'">
+  <button class="cmd-btn" onclick="processCommand()">Run</button>
+</div>
 
-    <script>
-        let aiPipeline = null;
-        let selectedModel = localStorage.getItem('selectedAIModel') || 'smol';
-        let isProcessing = false;
-        let chatHistory = [];
+<div class="console-area" id="console">
+  <div class="log log-info">> Code Master Pro ready. Code paste karein aur command dein.</div>
+</div>
 
-        const MODELS = {
-            smol: { name: 'SmolLM-135M', size: '~150MB', model: 'HuggingFaceTB/SmolLM-135M-Instruct', ram: '2GB+', maxTokens: 128 },
-            qwen: { name: 'Qwen2-0.5B', size: '~500MB', model: 'Qwen/Qwen2-0.5B-Instruct', ram: '3GB+', maxTokens: 200 }
-        };
+<script>
+// --- Core Engine ---
+const inputCode = document.getElementById('inputCode');
+const outputCode = document.getElementById('outputCode');
+const consoleEl = document.getElementById('console');
+const lineCountEl = document.getElementById('lineCount');
+let currentTab = 'input';
 
-        // Initialize UI
-        document.querySelectorAll('.model-btn').forEach(btn => {
-            btn.classList.toggle('active', btn.dataset.model === selectedModel);
-        });
+// Tab Switching
+document.querySelectorAll('.tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    tab.classList.add('active');
+    currentTab = tab.dataset.tab;
+    if (currentTab === 'input') {
+      inputCode.style.display = 'block';
+      outputCode.style.display = 'none';
+    } else {
+      inputCode.style.display = 'none';
+      outputCode.style.display = 'block';
+    }
+  });
+});
 
-        function selectModel(model) {
-            selectedModel = model;
-            localStorage.setItem('selectedAIModel', model);
-            document.querySelectorAll('.model-btn').forEach(btn => btn.classList.toggle('active', btn.dataset.model === model));
-            showToast(`Selected: ${MODELS[model].name}`);
-            initializeAI(); // Auto start loading when selected
-        }
+// Line Counter
+inputCode.addEventListener('input', updateLineCount);
+function updateLineCount() {
+  const lines = inputCode.value.split('\n').length;
+  lineCountEl.textContent = `${lines.toLocaleString()} lines | ${inputCode.value.length.toLocaleString()} chars`;
+}
 
-        async function initializeAI() {
-            const statusDot = document.getElementById('statusDot');
-            const statusText = document.getElementById('statusText');
-            const loadingOverlay = document.getElementById('loadingOverlay');
-            const loadingText = document.getElementById('loadingText');
-            const progressFill = document.getElementById('progressFill');
-            const userInput = document.getElementById('userInput');
-            const sendBtn = document.getElementById('sendBtn');
+// Logger
+function log(msg, type = 'info') {
+  const div = document.createElement('div');
+  div.className = `log log-${type}`;
+  div.textContent = `> ${msg}`;
+  consoleEl.appendChild(div);
+  consoleEl.scrollTop = consoleEl.scrollHeight;
+}
 
-            try {
-                statusDot.className = 'status-dot loading';
-                statusText.textContent = 'Loading...';
-                loadingOverlay.classList.add('active');
-                userInput.disabled = true;
-                sendBtn.disabled = true;
+// --- Smart Command Processor ---
+function processCommand() {
+  const cmd = document.getElementById('cmdInput').value.trim().toLowerCase();
+  if (!cmd) return;
+  runCommand(cmd);
+}
 
-                if (!window.transformersReady) {
-                    loadingText.textContent = 'Library load ho rahi hai...';
-                    await new Promise(resolve => {
-                        const check = setInterval(() => { if (window.transformersReady) { clearInterval(check); resolve(); } }, 100);
-                    });
-                }
+function runCommand(cmd) {
+  const code = inputCode.value;
+  if (!code.trim()) {
+    log('Pehle Input Code tab mein code paste karein!', 'error');
+    return;
+  }
 
-                const modelConfig = MODELS[selectedModel];
-                loadingText.textContent = `${modelConfig.name} download ho raha hai (${modelConfig.size})...`;
+  log(`Processing: "${cmd}"...`, 'info');
+  let result = code;
+  let fileType = detectFileType(code);
 
-                aiPipeline = await window.transformersPipeline('text-generation', modelConfig.model, {
-                    progress_callback: (progress) => {
-                        if (progress.status === 'progress') {
-                            const percent = Math.round(progress.progress);
-                            progressFill.style.width = percent + '%';
-                            loadingText.textContent = `${modelConfig.name}: ${percent}% (${(progress.loaded/1024/1024).toFixed(1)} MB)`;
-                        } else if (progress.status === 'ready') {
-                            loadingText.textContent = 'Model ready ho raha hai...';
-                            progressFill.style.width = '100%';
-                        }
-                    }
-                });
+  try {
+    if (cmd.includes('fix error') || cmd.includes('fix errors') || cmd.includes('debug')) {
+      result = fixErrors(code, fileType);
+    } 
+    else if (cmd.includes('format') || cmd.includes('beautify') || cmd.includes('clean')) {
+      result = formatCode(code, fileType);
+    } 
+    else if (cmd.includes('minify') || cmd.includes('compress')) {
+      result = minifyCode(code, fileType);
+    } 
+    else if (cmd.includes('analyze') || cmd.includes('check')) {
+      analyzeCode(code, fileType);
+      return;
+    }
+    else if (cmd.includes('comment') || cmd.includes('comments')) {
+      result = addComments(code, fileType);
+    }
+    else if (cmd.includes('change') || cmd.includes('replace') || cmd.includes('update')) {
+      // Smart Replace Logic
+      result = smartReplace(code, cmd);
+    }
+    else {
+      log('Command samajh nahi aaya. Try: fix errors, format, minify, analyze, ya "change X to Y"', 'warn');
+      return;
+    }
 
-                // SUCCESS: Hide loading and switch to chat screen
-                statusDot.className = 'status-dot ready';
-                statusText.textContent = 'Ready';
-                loadingOverlay.classList.remove('active');
-                
-                // Hide model selector and enable chat
-                document.getElementById('modelSelector').style.display = 'none';
-                document.getElementById('welcomeSubtitle').textContent = 'AI Ready! Neeche type karke chat shuru karein.';
-                
-                userInput.disabled = false;
-                sendBtn.disabled = false;
-                userInput.placeholder = "Apna message type karein...";
-                userInput.focus();
-                
-                showToast('AI ready! Ab chat karein.');
+    outputCode.value = result;
+    // Switch to output tab
+    document.querySelector('[data-tab="output"]').click();
+    log(`Success! Output generated.`, 'success');
+  } catch (e) {
+    log(`Error processing: ${e.message}`, 'error');
+  }
+}
 
-            } catch (error) {
-                console.error('AI init failed:', error);
-                statusDot.className = 'status-dot';
-                statusText.textContent = 'Error';
-                loadingOverlay.classList.remove('active');
-                
-                let errorMsg = 'Error: ' + error.message;
-                if (error.message.includes('memory')) errorMsg = 'RAM kam hai! Chhota model use karein.';
-                showToast(errorMsg);
-            }
-        }
+function detectFileType(code) {
+  if (/<html|<body|<div|<script/i.test(code)) return 'html';
+  if (/{[\s\S]*?:[\s\S]*?;?[\s\S]*?}/i.test(code) && !/function|var|let|const/i.test(code)) return 'css';
+  return 'js';
+}
 
-        async function sendMessage() {
-            const input = document.getElementById('userInput');
-            const sendBtn = document.getElementById('sendBtn');
-            const text = input.value.trim();
-            if (!text || isProcessing || !aiPipeline) return;
+// --- Error Fixing Engine ---
+function fixErrors(code, type) {
+  log(`Analyzing ${type.toUpperCase()} for syntax errors...`, 'info');
+  let fixed = code;
+  let errorsFound = 0;
 
-            const welcomeScreen = document.getElementById('welcomeScreen');
-            if (welcomeScreen) welcomeScreen.classList.add('hidden');
+  if (type === 'html') {
+    // Fix unclosed basic tags
+    const tags = ['div', 'p', 'span', 'li', 'ul', 'ol', 'table', 'tr', 'td', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'section', 'article', 'header', 'footer', 'main', 'nav'];
+    tags.forEach(tag => {
+      const openCount = (fixed.match(new RegExp(`<${tag}[\\s>]`, 'gi')) || []).length;
+      const closeCount = (fixed.match(new RegExp(`</${tag}>`, 'gi')) || []).length;
+      if (openCount > closeCount) {
+        const diff = openCount - closeCount;
+        for (let i = 0; i < diff; i++) fixed += `\n</${tag}>`;
+        errorsFound += diff;
+        log(`Fixed ${diff} unclosed <${tag}> tag(s).`, 'success');
+      }
+    });
+  } 
+  else if (type === 'css') {
+    // Fix missing semicolons before closing braces
+    fixed = fixed.replace(/([a-zA-Z0-9-]+)\s*:\s*([^;}\n]+)\s*}/g, '$1: $2; }');
+    // Fix unclosed braces
+    const open = (fixed.match(/{/g) || []).length;
+    const close = (fixed.match(/}/g) || []).length;
+    if (open > close) {
+      fixed += '\n'.repeat(open - close) + '}'.repeat(open - close);
+      errorsFound += (open - close);
+      log(`Fixed ${open - close} missing closing braces '}'.`, 'success');
+    }
+  } 
+  else if (type === 'js') {
+    // Fix mismatched brackets
+    const openBraces = (fixed.match(/{/g) || []).length;
+    const closeBraces = (fixed.match(/}/g) || []).length;
+    if (openBraces > closeBraces) {
+      fixed += '\n' + '}'.repeat(openBraces - closeBraces);
+      errorsFound += (openBraces - closeBraces);
+      log(`Fixed ${openBraces - closeBraces} missing closing brackets '}'.`, 'success');
+    }
+    
+    const openParens = (fixed.match(/\(/g) || []).length;
+    const closeParens = (fixed.match(/\)/g) || []).length;
+    if (openParens > closeParens) {
+      fixed += ')'.repeat(openParens - closeParens);
+      errorsFound += (openParens - closeParens);
+      log(`Fixed ${openParens - closeParens} missing closing parentheses ')'.`, 'success');
+    }
+  }
 
-            addMessage(text, 'user');
-            chatHistory.push({ role: 'user', content: text });
-            input.value = ''; input.style.height = 'auto';
-            sendBtn.disabled = true; isProcessing = true;
-            showTypingIndicator();
+  if (errorsFound === 0) log('Koi bari syntax error nahi mili.', 'success');
+  else log(`Total ${errorsFound} basic syntax errors fixed.`, 'success');
+  
+  return fixed;
+}
 
-            try {
-                const modelConfig = MODELS[selectedModel];
-                const prompt = buildPrompt(chatHistory);
-                const output = await aiPipeline(prompt, {
-                    max_new_tokens: modelConfig.maxTokens, temperature: 0.7, top_p: 0.9, do_sample: true, early_stopping: true
-                });
-                removeTypingIndicator();
-                const response = extractResponse(output[0].generated_text, prompt);
-                addMessage(response, 'ai');
-                chatHistory.push({ role: 'assistant', content: response });
-                if (chatHistory.length > 10) chatHistory = chatHistory.slice(-10);
-            } catch (error) {
-                removeTypingIndicator();
-                addMessage('Error: ' + error.message, 'ai', true);
-            } finally {
-                sendBtn.disabled = false; isProcessing = false; input.focus();
-            }
-        }
+// --- Formatter Engine ---
+function formatCode(code, type) {
+  log(`Formatting ${type.toUpperCase()} code...`, 'info');
+  // Basic indentation logic
+  let formatted = code;
+  let indent = 0;
+  const lines = formatted.split('\n');
+  const result = [];
 
-        function buildPrompt(history) {
-            let prompt = "";
-            history.slice(-6).forEach(msg => {
-                prompt += (msg.role === 'user' ? 'User: ' : 'Assistant: ') + msg.content + '\n';
-            });
-            return prompt + "Assistant:";
-        }
+  lines.forEach(line => {
+    const trimmed = line.trim();
+    if (!trimmed) return;
+    
+    if (trimmed.startsWith('}') || trimmed.startsWith(']') || trimmed.startsWith('</')) {
+      indent = Math.max(0, indent - 1);
+    }
+    
+    result.push('  '.repeat(indent) + trimmed);
+    
+    if (trimmed.endsWith('{') || trimmed.endsWith('[') || trimmed.startsWith('<') && !trimmed.endsWith('/>') && !trimmed.startsWith('</') && !/<(br|hr|img|input|meta|link)/i.test(trimmed)) {
+      indent++;
+    }
+  });
 
-        function extractResponse(generatedText, prompt) {
-            let response = generatedText.slice(prompt.length).trim();
-            response = response.split('</s>')[0].split('User:')[0].trim();
-            return response || "Main aapki madad karne ke liye tayyar hoon.";
-        }
+  return result.join('\n');
+}
 
-        function addMessage(text, sender, isError = false) {
-            const chatBox = document.getElementById('chatBox');
-            const div = document.createElement('div');
-            div.className = `message ${sender}`;
-            div.innerHTML = `<div class="avatar">${sender === 'user' ? 'U' : 'AI'}</div><div class="message-content" ${isError ? 'style="color:#ef4444;"' : ''}>${escapeHtml(text)}</div>`;
-            chatBox.appendChild(div); chatBox.scrollTop = chatBox.scrollHeight;
-        }
+// --- Minifier Engine ---
+function minifyCode(code, type) {
+  log(`Minifying ${type.toUpperCase()}...`, 'info');
+  let minified = code;
+  // Remove comments
+  minified = minified.replace(/\/\*[\s\S]*?\*\//g, '').replace(/<!--[\s\S]*?-->/g, '').replace(/\/\/.*/g, '');
+  // Remove extra spaces and newlines
+  minified = minified.replace(/\s+/g, ' ').replace(/\s*([{}:;,])\s*/g, '$1').trim();
+  log(`Minified! Size reduced by ${Math.round((1 - minified.length / code.length) * 100)}%.`, 'success');
+  return minified;
+}
 
-        function showTypingIndicator() {
-            const chatBox = document.getElementById('chatBox');
-            const div = document.createElement('div');
-            div.className = 'message ai'; div.id = 'typingIndicator';
-            div.innerHTML = `<div class="avatar">AI</div><div class="typing"><div class="typing-dot"></div><div class="typing-dot"></div><div class="typing-dot"></div></div>`;
-            chatBox.appendChild(div); chatBox.scrollTop = chatBox.scrollHeight;
-        }
+// --- Analyzer Engine ---
+function analyzeCode(code, type) {
+  log(`--- Code Analysis Report (${type.toUpperCase()}) ---`, 'info');
+  const lines = code.split('\n').length;
+  const chars = code.length;
+  const words = code.split(/\s+/).length;
+  
+  log(`Total Lines: ${lines.toLocaleString()}`, 'info');
+  log(`Total Characters: ${chars.toLocaleString()}`, 'info');
+  
+  if (type === 'html') {
+    const tags = (code.match(/<[a-zA-Z][^>]*>/g) || []).length;
+    const images = (code.match(/<img/gi) || []).length;
+    const links = (code.match(/<a /gi) || []).length;
+    log(`HTML Tags: ${tags} | Images: ${images} | Links: ${links}`, 'info');
+  } else if (type === 'css') {
+    const rules = (code.match(/{/g) || []).length;
+    log(`CSS Rules/Blocks: ${rules}`, 'info');
+  } else if (type === 'js') {
+    const functions = (code.match(/function\s+\w+/g) || []).length;
+    const vars = (code.match(/\b(var|let|const)\s+\w+/g) || []).length;
+    log(`Functions: ${functions} | Variables: ${vars}`, 'info');
+  }
+  log('Analysis complete.', 'success');
+}
 
-        function removeTypingIndicator() { const el = document.getElementById('typingIndicator'); if (el) el.remove(); }
-        function escapeHtml(text) { const div = document.createElement('div'); div.textContent = text; return div.innerHTML; }
-        function handleKeyDown(e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); } }
-        function autoResize(ta) { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 100) + 'px'; }
-        function showToast(msg) { const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('active'); setTimeout(() => t.classList.remove('active'), 3000); }
+// --- Smart Replace Engine (The "Don't Break My Code" feature) ---
+function smartReplace(code, cmd) {
+  log('Smart Replace Engine activated...', 'info');
+  
+  // Extract "change X to Y" or "replace X with Y"
+  let target = '';
+  let replacement = '';
+  
+  const changeMatch = cmd.match(/change\s+(.+?)\s+to\s+(.+)/i);
+  const replaceMatch = cmd.match(/replace\s+(.+?)\s+with\s+(.+)/i);
+  
+  if (changeMatch) { target = changeMatch[1].trim(); replacement = changeMatch[2].trim(); }
+  else if (replaceMatch) { target = replaceMatch[1].trim(); replacement = replaceMatch[2].trim(); }
+  else {
+    log('Format: "change [old text] to [new text]" ya "replace [old] with [new]"', 'warn');
+    return code;
+  }
 
-        // Auto-start loading on page load
-        window.addEventListener('load', () => { setTimeout(initializeAI, 500); });
-    </script>
+  // Safe replacement: Only replace exact matches, case-sensitive for code safety
+  // We use a simple string split/join to avoid Regex injection issues
+  const parts = code.split(target);
+  if (parts.length === 1) {
+    log(`Target "${target}" code mein nahi mila. Spelling check karein.`, 'error');
+    return code;
+  }
+
+  const count = parts.length - 1;
+  const result = parts.join(replacement);
+  
+  log(`Successfully replaced "${target}" with "${replacement}" in ${count} place(s). Baaki code safe hai.`, 'success');
+  return result;
+}
+
+// --- Add Comments Engine ---
+function addComments(code, type) {
+  log('Adding structural comments...', 'info');
+  if (type === 'html') {
+    return code.replace(/(<(div|section|article|header|footer|main|nav)[^>]*>)/gi, '\n<!-- Start $2 -->\n$1').replace(/(<\/(div|section|article|header|footer|main|nav)>)/gi, '$1\n<!-- End $2 -->\n');
+  } else if (type === 'css') {
+    return code.replace(/([a-zA-Z.#][^{]*{)/g, '\n/* Block: $1 */\n$1');
+  } else {
+    return code.replace(/(function\s+\w+)/g, '\n// --- Function: $1 ---\n$1');
+  }
+}
+
+// Handle Enter key in command input
+document.getElementById('cmdInput').addEventListener('keypress', (e) => {
+  if (e.key === 'Enter') processCommand();
+});
+
+// Initial log
+log('System initialized. Ready for large codebases.', 'success');
+</script>
 </body>
 </html>
