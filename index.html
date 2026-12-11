@@ -3,342 +3,687 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Smart AI Chat - Free & Unlimited</title>
+    <title>Local AI Chat - Mobile Optimized</title>
     <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
         :root {
-            --bg: #0f172a;
-            --surface: #1e293b;
-            --primary: #3b82f6;
-            --primary-grad: linear-gradient(135deg, #3b82f6, #8b5cf6);
-            --text: #f1f5f9;
-            --text-muted: #94a3b8;
-            --border: #334155;
+            --bg-primary: #0f0f23;
+            --bg-secondary: #1a1a2e;
+            --text-primary: #e0e0e0;
+            --text-secondary: #a0a0a0;
+            --accent: #667eea;
+            --accent-gradient: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            --border: rgba(255, 255, 255, 0.1);
+            --glass: rgba(255, 255, 255, 0.05);
         }
-        * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
         body {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-            background: var(--bg);
-            color: var(--text);
-            height: 100vh;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
             display: flex;
             flex-direction: column;
+            height: 100vh;
             overflow: hidden;
         }
         .header {
-            padding: 16px;
-            background: var(--surface);
+            background: var(--bg-secondary);
+            padding: 12px 16px;
             border-bottom: 1px solid var(--border);
             display: flex;
             align-items: center;
-            justify-content: center;
-            gap: 10px;
-            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);
+            justify-content: space-between;
         }
-        .header h1 { font-size: 18px; font-weight: 700; background: var(--primary-grad); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
-        .status { width: 8px; height: 8px; background: #22c55e; border-radius: 50%; box-shadow: 0 0 8px #22c55e; }
+        .header-title {
+            font-size: 16px;
+            font-weight: 600;
+            background: var(--accent-gradient);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .status {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 11px;
+            color: var(--text-secondary);
+        }
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #ef4444;
+        }
+        .status-dot.ready { background: #10b981; }
+        .status-dot.loading { background: #f59e0b; animation: pulse 1.5s infinite; }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
         
-        .chat-area {
+        .chat-container {
             flex: 1;
             overflow-y: auto;
             padding: 16px;
             display: flex;
             flex-direction: column;
-            gap: 16px;
-            scroll-behavior: smooth;
+            gap: 12px;
         }
-        .chat-area::-webkit-scrollbar { width: 4px; }
-        .chat-area::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
-
+        .welcome {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            text-align: center;
+            gap: 16px;
+            padding: 20px;
+        }
+        .welcome-icon {
+            width: 70px;
+            height: 70px;
+            background: var(--accent-gradient);
+            border-radius: 18px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 36px;
+        }
+        .welcome-title {
+            font-size: 22px;
+            font-weight: 700;
+            background: var(--accent-gradient);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .welcome-subtitle {
+            color: var(--text-secondary);
+            font-size: 13px;
+            line-height: 1.5;
+            max-width: 400px;
+        }
+        .model-selector {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            width: 100%;
+            max-width: 320px;
+            margin-top: 10px;
+        }
+        .model-btn {
+            background: var(--glass);
+            border: 1px solid var(--border);
+            color: var(--text-primary);
+            padding: 12px 16px;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 13px;
+            text-align: left;
+            transition: all 0.2s;
+        }
+        .model-btn:hover { background: var(--accent); }
+        .model-btn.active {
+            background: var(--accent-gradient);
+            border-color: transparent;
+        }
+        .model-btn small {
+            display: block;
+            color: var(--text-secondary);
+            font-size: 11px;
+            margin-top: 3px;
+        }
+        .model-btn.active small { color: rgba(255,255,255,0.8); }
+        
         .message {
             display: flex;
-            gap: 12px;
-            max-width: 85%;
-            animation: fadeIn 0.3s ease;
+            gap: 10px;
+            padding: 12px;
+            border-radius: 10px;
+            animation: slideIn 0.3s ease;
         }
-        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
-        
-        .message.user { align-self: flex-end; flex-direction: row-reverse; }
-        .message.ai { align-self: flex-start; }
-
-        .avatar {
-            width: 32px; height: 32px; border-radius: 50%;
-            display: flex; align-items: center; justify-content: center;
-            font-size: 14px; font-weight: bold; flex-shrink: 0;
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
         }
-        .message.user .avatar { background: var(--primary-grad); color: white; }
-        .message.ai .avatar { background: var(--surface); border: 1px solid var(--border); color: var(--primary); }
-
-        .bubble {
-            padding: 12px 16px;
-            border-radius: 18px;
-            font-size: 15px;
-            line-height: 1.5;
-            word-wrap: break-word;
-        }
-        .message.user .bubble {
-            background: var(--primary-grad);
+        .message.user {
+            background: var(--accent-gradient);
             color: white;
-            border-bottom-right-radius: 4px;
+            margin-left: 30px;
         }
-        .message.ai .bubble {
-            background: var(--surface);
-            color: var(--text);
+        .message.ai {
+            background: var(--glass);
             border: 1px solid var(--border);
-            border-bottom-left-radius: 4px;
+            margin-right: 30px;
         }
-
-        .typing { display: flex; gap: 4px; padding: 4px 0; }
-        .typing span {
-            width: 6px; height: 6px; background: var(--text-muted);
-            border-radius: 50%; animation: bounce 1.4s infinite ease-in-out;
+        .avatar {
+            width: 28px;
+            height: 28px;
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 600;
+            font-size: 12px;
+            flex-shrink: 0;
         }
-        .typing span:nth-child(1) { animation-delay: -0.32s; }
-        .typing span:nth-child(2) { animation-delay: -0.16s; }
-        @keyframes bounce { 0%, 80%, 100% { transform: scale(0); } 40% { transform: scale(1); } }
-
+        .user .avatar { background: rgba(255,255,255,0.2); }
+        .ai .avatar { background: var(--accent-gradient); }
+        .message-content {
+            flex: 1;
+            line-height: 1.5;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            font-size: 14px;
+        }
+        .typing {
+            display: flex;
+            gap: 4px;
+            padding: 8px;
+        }
+        .typing-dot {
+            width: 6px;
+            height: 6px;
+            background: var(--accent);
+            border-radius: 50%;
+            animation: typing 1.4s infinite ease-in-out;
+        }
+        .typing-dot:nth-child(1) { animation-delay: -0.32s; }
+        .typing-dot:nth-child(2) { animation-delay: -0.16s; }
+        @keyframes typing {
+            0%, 80%, 100% { transform: scale(0); opacity: 0.5; }
+            40% { transform: scale(1); opacity: 1; }
+        }
+        
         .input-area {
-            padding: 16px;
-            background: var(--surface);
+            padding: 12px 16px;
+            background: var(--bg-secondary);
             border-top: 1px solid var(--border);
         }
         .input-wrapper {
             display: flex;
-            gap: 10px;
+            gap: 8px;
             align-items: flex-end;
-            background: var(--bg);
-            border: 1px solid var(--border);
-            border-radius: 24px;
-            padding: 8px 8px 8px 16px;
         }
-        .input-wrapper:focus-within { border-color: var(--primary); }
-        
-        textarea {
+        .input-container {
             flex: 1;
+            background: var(--glass);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 8px 12px;
+            transition: all 0.3s;
+        }
+        .input-container:focus-within {
+            border-color: var(--accent);
+        }
+        textarea {
+            width: 100%;
             background: transparent;
             border: none;
             outline: none;
-            color: var(--text);
-            font-size: 15px;
+            color: var(--text-primary);
+            font-size: 14px;
             resize: none;
-            max-height: 120px;
-            padding: 8px 0;
+            max-height: 100px;
             font-family: inherit;
+            line-height: 1.4;
         }
-        textarea::placeholder { color: var(--text-muted); }
-        
+        textarea::placeholder { color: var(--text-secondary); }
         .send-btn {
-            width: 40px; height: 40px;
-            background: var(--primary-grad);
-            border: none; border-radius: 50%;
+            background: var(--accent-gradient);
+            border: none;
             color: white;
-            display: flex; align-items: center; justify-content: center;
+            width: 40px;
+            height: 40px;
+            border-radius: 10px;
             cursor: pointer;
-            transition: transform 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
         }
-        .send-btn:active { transform: scale(0.9); }
         .send-btn:disabled { opacity: 0.5; cursor: not-allowed; }
-
-        .welcome {
+        
+        .loading-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.92);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            flex-direction: column;
+            gap: 16px;
+            padding: 20px;
+        }
+        .loading-overlay.active { display: flex; }
+        .loading-spinner {
+            width: 50px;
+            height: 50px;
+            border: 3px solid var(--border);
+            border-top-color: var(--accent);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .loading-text {
+            color: var(--text-primary);
+            font-size: 14px;
             text-align: center;
-            padding: 40px 20px;
-            color: var(--text-muted);
+            max-width: 300px;
         }
-        .welcome h2 { color: var(--text); margin-bottom: 8px; font-size: 22px; }
-        .welcome p { font-size: 14px; line-height: 1.6; }
-        .chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 20px; }
-        .chip {
-            background: var(--surface);
+        .progress-bar {
+            width: 220px;
+            height: 6px;
+            background: var(--glass);
+            border-radius: 3px;
+            overflow: hidden;
+        }
+        .progress-fill {
+            height: 100%;
+            background: var(--accent-gradient);
+            width: 0%;
+            transition: width 0.3s;
+        }
+        .cache-info {
+            font-size: 11px;
+            color: var(--text-secondary);
+            text-align: center;
+            margin-top: 8px;
+        }
+        
+        .toast {
+            position: fixed;
+            bottom: 70px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: var(--bg-secondary);
             border: 1px solid var(--border);
-            color: var(--text);
-            padding: 8px 16px;
-            border-radius: 20px;
-            font-size: 13px;
-            cursor: pointer;
-            transition: all 0.2s;
+            padding: 10px 18px;
+            border-radius: 8px;
+            font-size: 12px;
+            display: none;
+            z-index: 2000;
         }
-        .chip:active { background: var(--primary); border-color: var(--primary); }
+        .toast.active { display: block; animation: slideUp 0.3s; }
+        @keyframes slideUp {
+            from { transform: translateX(-50%) translateY(20px); opacity: 0; }
+            to { transform: translateX(-50%) translateY(0); opacity: 1; }
+        }
     </style>
 </head>
 <body>
     <div class="header">
-        <div class="status"></div>
-        <h1>Smart AI Assistant</h1>
+        <div class="header-title">Local AI Chat</div>
+        <div class="status">
+            <div class="status-dot" id="statusDot"></div>
+            <span id="statusText">Initializing...</span>
+        </div>
     </div>
 
-    <div class="chat-area" id="chatArea">
+    <div class="chat-container" id="chatBox">
         <div class="welcome" id="welcomeScreen">
-            <h2>👋 Hello!</h2>
-            <p>Main aapka Smart AI Assistant hoon. 100% Free, No Limits, No Internet Required!</p>
-            <div class="chips">
-                <div class="chip" onclick="sendQuick('Time kya hai?')">⏰ Time kya hai?</div>
-                <div class="chip" onclick="sendQuick('Mujhe ek joke sunao')">😂 Joke sunao</div>
-                <div class="chip" onclick="sendQuick('HTML mein button kaise banaye?')">💻 Coding Help</div>
-                <div class="chip" onclick="sendQuick('25 * 4 + 10 kitna hua?')">🧮 Math Solve</div>
+            <div class="welcome-icon">🤖</div>
+            <h1 class="welcome-title">Mobile AI Assistant</h1>
+            <p class="welcome-subtitle">
+                Ye AI aapke phone mein chalta hai. Pehli baar model download hoga, uske baad offline bhi kaam karega.
+                <br><br>
+                <b style="color:#f59e0b">Tip:</b> Agar Chrome crash ho to chhota model choose karein.
+            </p>
+            <div class="model-selector">
+                <button class="model-btn active" data-model="smol" onclick="selectModel('smol')">
+                    💡 SmolLM 135M (Recommended for Mobile)
+                    <small>~150MB • Fast • 2GB RAM</small>
+                </button>
+                <button class="model-btn" data-model="qwen" onclick="selectModel('qwen')">
+                    ⚡ Qwen2 0.5B (Balanced)
+                    <small>~500MB • Smarter • 3GB+ RAM</small>
+                </button>
+                <button class="model-btn" data-model="tiny" onclick="selectModel('tiny')">
+                    🚀 TinyLlama 1.1B (Powerful)
+                    <small>~650MB • Best quality • 4GB+ RAM</small>
+                </button>
             </div>
         </div>
     </div>
 
     <div class="input-area">
         <div class="input-wrapper">
-            <textarea id="userInput" rows="1" placeholder="Apna message yahan likhein..." oninput="autoResize(this)" onkeydown="handleKey(event)"></textarea>
+            <div class="input-container">
+                <textarea 
+                    id="userInput" 
+                    rows="1" 
+                    placeholder="Apna message type karein..."
+                    onkeydown="handleKeyDown(event)"
+                    oninput="autoResize(this)"
+                ></textarea>
+            </div>
             <button class="send-btn" id="sendBtn" onclick="sendMessage()">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <line x1="22" y1="2" x2="11" y2="13"></line>
+                    <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+                </svg>
             </button>
         </div>
     </div>
 
-    <script>
-        let isProcessing = false;
-        const chatArea = document.getElementById('chatArea');
-        const userInput = document.getElementById('userInput');
-        const sendBtn = document.getElementById('sendBtn');
-        const welcomeScreen = document.getElementById('welcomeScreen');
+    <div class="loading-overlay" id="loadingOverlay">
+        <div class="loading-spinner"></div>
+        <div class="loading-text" id="loadingText">AI Model load ho raha hai...</div>
+        <div class="progress-bar">
+            <div class="progress-fill" id="progressFill"></div>
+        </div>
+        <div class="cache-info" id="cacheInfo"></div>
+    </div>
 
-        function autoResize(el) {
-            el.style.height = 'auto';
-            el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+    <div class="toast" id="toast"></div>
+
+    <script type="module">
+        import { pipeline, env } from 'https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2';
+        
+        // CRITICAL: Cache settings for mobile
+        env.allowLocalModels = false;
+        env.useBrowserCache = true;
+        env.backends.onnx.wasm.numThreads = 1; // Mobile optimization
+        env.backends.onnx.wasm.simd = true;
+        
+        window.transformersPipeline = pipeline;
+        window.transformersReady = true;
+    </script>
+
+    <script>
+        let aiPipeline = null;
+        let selectedModel = localStorage.getItem('selectedAIModel') || 'smol';
+        let isProcessing = false;
+        let chatHistory = [];
+
+        const MODELS = {
+            smol: {
+                name: 'SmolLM-135M',
+                size: '~150MB',
+                model: 'HuggingFaceTB/SmolLM-135M-Instruct',
+                ram: '2GB+',
+                maxTokens: 128,
+                description: 'Fastest, lowest memory'
+            },
+            qwen: {
+                name: 'Qwen2-0.5B',
+                size: '~500MB',
+                model: 'Qwen/Qwen2-0.5B-Instruct',
+                ram: '3GB+',
+                maxTokens: 200,
+                description: 'Balanced speed/quality'
+            },
+            tiny: {
+                name: 'TinyLlama-1.1B',
+                size: '~650MB',
+                model: 'Xenova/TinyLlama-1.1B-Chat-v1.0',
+                ram: '4GB+',
+                maxTokens: 256,
+                description: 'Best quality'
+            }
+        };
+
+        // Initialize model selector
+        document.querySelectorAll('.model-btn').forEach(btn => {
+            if (btn.dataset.model === selectedModel) {
+                btn.classList.add('active');
+            } else {
+                btn.classList.remove('active');
+            }
+        });
+
+        function selectModel(model) {
+            selectedModel = model;
+            localStorage.setItem('selectedAIModel', model);
+            document.querySelectorAll('.model-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.model === model);
+            });
+            showToast(`Selected: ${MODELS[model].name}`);
         }
 
-        function handleKey(e) {
-            if (e.key === 'Enter' && !e.shiftKey) {
-                e.preventDefault();
-                sendMessage();
+        async function initializeAI() {
+            const statusDot = document.getElementById('statusDot');
+            const statusText = document.getElementById('statusText');
+            const loadingOverlay = document.getElementById('loadingOverlay');
+            const loadingText = document.getElementById('loadingText');
+            const progressFill = document.getElementById('progressFill');
+            const cacheInfo = document.getElementById('cacheInfo');
+
+            try {
+                statusDot.classList.add('loading');
+                statusText.textContent = 'Loading...';
+                loadingOverlay.classList.add('active');
+
+                // Check if Transformers.js is loaded
+                if (!window.transformersReady) {
+                    loadingText.textContent = 'Library load ho rahi hai...';
+                    await new Promise(resolve => {
+                        const check = setInterval(() => {
+                            if (window.transformersReady) {
+                                clearInterval(check);
+                                resolve();
+                            }
+                        }, 100);
+                    });
+                }
+
+                const modelConfig = MODELS[selectedModel];
+                loadingText.textContent = `${modelConfig.name} load ho raha hai (${modelConfig.size})...`;
+                cacheInfo.textContent = `Pehli baar: Download hoga. Dobara: Cache se load hoga.`;
+
+                // Check storage estimate
+                if (navigator.storage && navigator.storage.estimate) {
+                    const estimate = await navigator.storage.estimate();
+                    const freeMB = Math.round((estimate.quota - estimate.usage) / 1024 / 1024);
+                    cacheInfo.textContent += `\nFree space: ${freeMB}MB`;
+                }
+
+                aiPipeline = await window.transformersPipeline('text-generation', modelConfig.model, {
+                    progress_callback: (progress) => {
+                        if (progress.status === 'progress') {
+                            const percent = Math.round(progress.progress);
+                            progressFill.style.width = percent + '%';
+                            loadingText.textContent = `${modelConfig.name}: ${percent}% (${(progress.loaded/1024/1024).toFixed(1)}/${(progress.total/1024/1024).toFixed(1)} MB)`;
+                        } else if (progress.status === 'ready') {
+                            loadingText.textContent = 'Model ready ho raha hai...';
+                            progressFill.style.width = '100%';
+                        }
+                    }
+                });
+
+                statusDot.classList.remove('loading');
+                statusDot.classList.add('ready');
+                statusText.textContent = 'Ready';
+                loadingOverlay.classList.remove('active');
+                showToast('AI ready! Ab chat karein.');
+
+            } catch (error) {
+                console.error('AI init failed:', error);
+                statusDot.classList.remove('loading');
+                statusText.textContent = 'Error';
+                loadingOverlay.classList.remove('active');
+                
+                let errorMsg = 'Error: ' + error.message;
+                if (error.message.includes('out of memory') || error.message.includes('memory')) {
+                    errorMsg = 'RAM kam hai! Chhota model (SmolLM) use karein.';
+                } else if (error.message.includes('download') || error.message.includes('network')) {
+                    errorMsg = 'Download fail. Internet check karein aur retry karein.';
+                }
+                showToast(errorMsg);
             }
         }
 
-        function sendQuick(text) {
-            userInput.value = text;
-            sendMessage();
+        async function sendMessage() {
+            const input = document.getElementById('userInput');
+            const sendBtn = document.getElementById('sendBtn');
+            const text = input.value.trim();
+
+            if (!text || isProcessing) return;
+
+            if (!aiPipeline) {
+                showToast('AI abhi load nahi hua. Please wait...');
+                return;
+            }
+
+            const welcomeScreen = document.getElementById('welcomeScreen');
+            if (welcomeScreen) welcomeScreen.remove();
+
+            addMessage(text, 'user');
+            chatHistory.push({ role: 'user', content: text });
+
+            input.value = '';
+            input.style.height = 'auto';
+            sendBtn.disabled = true;
+            isProcessing = true;
+
+            showTypingIndicator();
+
+            try {
+                const modelConfig = MODELS[selectedModel];
+                const prompt = buildPrompt(chatHistory);
+                
+                const output = await aiPipeline(prompt, {
+                    max_new_tokens: modelConfig.maxTokens,
+                    temperature: 0.7,
+                    top_p: 0.9,
+                    do_sample: true,
+                    early_stopping: true
+                });
+
+                removeTypingIndicator();
+
+                const generatedText = output[0].generated_text;
+                const response = extractResponse(generatedText, prompt);
+
+                addMessage(response, 'ai');
+                chatHistory.push({ role: 'assistant', content: response });
+
+                // Keep history manageable
+                if (chatHistory.length > 10) {
+                    chatHistory = chatHistory.slice(-10);
+                }
+
+            } catch (error) {
+                console.error('Generation error:', error);
+                removeTypingIndicator();
+                
+                let errorMsg = 'Error: ' + error.message;
+                if (error.message.includes('memory') || error.message.includes('crash')) {
+                    errorMsg = 'Phone ki RAM full ho gayi. Chhota model use karein ya browser restart karein.';
+                }
+                addMessage(errorMsg, 'ai', true);
+            } finally {
+                sendBtn.disabled = false;
+                isProcessing = false;
+                input.focus();
+            }
         }
 
-        function addMessage(text, sender) {
-            if (welcomeScreen) welcomeScreen.style.display = 'none';
+        function buildPrompt(history) {
+            let prompt = "";
+            const recent = history.slice(-6);
             
-            const msgDiv = document.createElement('div');
-            msgDiv.className = `message ${sender}`;
+            if (selectedModel === 'smol' || selectedModel === 'qwen') {
+                // Instruct format for SmolLM/Qwen
+                recent.forEach(msg => {
+                    if (msg.role === 'user') {
+                        prompt += `User: ${msg.content}\n`;
+                    } else {
+                        prompt += `Assistant: ${msg.content}\n`;
+                    }
+                });
+                prompt += "Assistant:";
+            } else {
+                // ChatML format for TinyLlama
+                prompt = "<|system|>\nYou are a helpful AI assistant.</s>\n";
+                recent.forEach(msg => {
+                    if (msg.role === 'user') {
+                        prompt += `<|user|>\n${msg.content}</s>\n`;
+                    } else {
+                        prompt += `<|assistant|>\n${msg.content}</s>\n`;
+                    }
+                });
+                prompt += "<|assistant|>\n";
+            }
             
-            const avatar = sender === 'user' ? 'You' : 'AI';
-            const formattedText = text.replace(/\n/g, '<br>').replace(/\*\*(.*?)\*\*/g, '<b>$1</b>');
+            return prompt;
+        }
+
+        function extractResponse(generatedText, prompt) {
+            let response = generatedText.slice(prompt.length).trim();
             
-            msgDiv.innerHTML = `
-                <div class="avatar">${avatar}</div>
-                <div class="bubble">${formattedText}</div>
+            // Clean up response
+            response = response.split('</s>')[0].trim();
+            response = response.split('User:')[0].trim();
+            response = response.split('<|user|>')[0].trim();
+            
+            if (!response) {
+                return "Main aapki madad karne ke liye tayyar hoon. Kya poochna chahte hain?";
+            }
+            
+            return response;
+        }
+
+        function addMessage(text, sender, isError = false) {
+            const chatBox = document.getElementById('chatBox');
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${sender}`;
+            
+            const avatarText = sender === 'user' ? 'U' : 'AI';
+            
+            messageDiv.innerHTML = `
+                <div class="avatar">${avatarText}</div>
+                <div class="message-content" ${isError ? 'style="color:#ef4444;"' : ''}>${escapeHtml(text)}</div>
             `;
-            chatArea.appendChild(msgDiv);
-            chatArea.scrollTop = chatArea.scrollHeight;
-            return msgDiv;
+            
+            chatBox.appendChild(messageDiv);
+            chatBox.scrollTop = chatBox.scrollHeight;
         }
 
-        function showTyping() {
-            const msgDiv = document.createElement('div');
-            msgDiv.className = 'message ai';
-            msgDiv.id = 'typingIndicator';
-            msgDiv.innerHTML = `
+        function showTypingIndicator() {
+            const chatBox = document.getElementById('chatBox');
+            const typingDiv = document.createElement('div');
+            typingDiv.className = 'message ai';
+            typingDiv.id = 'typingIndicator';
+            typingDiv.innerHTML = `
                 <div class="avatar">AI</div>
-                <div class="bubble">
-                    <div class="typing"><span></span><span></span><span></span></div>
+                <div class="typing">
+                    <div class="typing-dot"></div>
+                    <div class="typing-dot"></div>
+                    <div class="typing-dot"></div>
                 </div>
             `;
-            chatArea.appendChild(msgDiv);
-            chatArea.scrollTop = chatArea.scrollHeight;
+            chatBox.appendChild(typingDiv);
+            chatBox.scrollTop = chatBox.scrollHeight;
         }
 
-        function removeTyping() {
+        function removeTypingIndicator() {
             const indicator = document.getElementById('typingIndicator');
             if (indicator) indicator.remove();
         }
 
-        function getSmartResponse(input) {
-            const text = input.toLowerCase().trim();
-            
-            // 1. Math Calculation
-            if (/^[\d\s\+\-\*\/\.\(\)]+$/.test(text)) {
-                try {
-                    const result = Function('"use strict"; return (' + text + ')')();
-                    return `🧮 Jawab hai: **${result}**`;
-                } catch (e) {
-                    return "Maaf kijiye, main is calculation ko samajh nahi paya. Please check karein ke numbers aur signs sahi hain.";
-                }
-            }
-
-            // 2. Greetings
-            if (/\b(hello|hi|hey|salam|assalam|aoa|namaste)\b/.test(text)) {
-                return "Hello! 👋 Main aapka Smart AI Assistant hoon. Aaj main aapki kya madad kar sakta hoon?";
-            }
-
-            // 3. Identity
-            if (/\b(name|naam|kon ho|kaun ho|identity)\b/.test(text)) {
-                return "Main ek Smart AI Assistant hoon jo aapke browser mein bina kisi download ya API key ke chalta hoon. Main 100% free aur unlimited hoon! 🚀";
-            }
-
-            // 4. Time & Date
-            if (/\b(time|waqt|kitne baje|date|tareekh|aaj kya hai)\b/.test(text)) {
-                const now = new Date();
-                return `⏰ Abhi ka waqt: **${now.toLocaleTimeString()}**\n📅 Aaj ki tareekh: **${now.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}**`;
-            }
-
-            // 5. Coding Help
-            if (/\b(html|css|javascript|js|python|code|coding|program|button)\b/.test(text)) {
-                if (text.includes('button')) {
-                    return "💻 HTML mein button banane ka code:\n\n`<button onclick=\"alert('Hello!')\">Click Me</button>`\n\nAap isay apne HTML file mein paste kar sakte hain!";
-                }
-                return "💻 Main coding mein aapki madad kar sakta hoon! Aap mujhse HTML structure, CSS styling, ya JavaScript logic ke baare mein pooch sakte hain. Example: 'HTML mein button kaise banayein?'";
-            }
-
-            // 6. Jokes
-            if (/\b(joke|mazak|funny|hasao|chutkula)\b/.test(text)) {
-                const jokes = [
-                    "Teacher: 'Tumhare homework mein tumhare bhai ne kyun madad ki?'\nStudent: 'Kyunki aapne kaha tha ke ye kaam mil kar karna hai!' 😄",
-                    "Doctor: 'Aapko roz 1 glass doodh peena chahiye.'\nPatient: 'Main peeta hoon.'\nDoctor: 'Kab?'\nPatient: 'Jab doodh wala aata hai!' 🥛😂",
-                    "Pappu: 'Papa, mujhe school nahi jana.'\nPapa: 'Kyun?'\nPappu: 'Wahan sab mujhe chutiya kehte hain.'\nPapa: 'Tumhe school zaroor jana chahiye, tum principal ho!'"
-                ];
-                return jokes[Math.floor(Math.random() * jokes.length)];
-            }
-
-            // 7. Thanks / Bye
-            if (/\b(thank|shukriya|dhanyavad|thanks)\b/.test(text)) {
-                return "Aapka shukriya! 😊 Main hamesha aapki madad ke liye yahan hoon.";
-            }
-            if (/\b(bye|alvida|goodbye|tata)\b/.test(text)) {
-                return "Alvida! 👋 Aapka din shubh ho. Jab bhi zaroorat ho, wapas aa jayen!";
-            }
-
-            // 8. Default Smart Fallbacks
-            const fallbacks = [
-                "Yeh ek bohot interesting sawal hai! Kyunki main ek lightweight browser AI hoon, main complex topics par limited jawab de sakta hoon. Kya aap isay thoda simple alfaz mein pooch sakte hain? 🤔",
-                "Main samajh gaya. Lekin meri knowledge predefined hai. Kya aap koi specific coding, math, ya general knowledge ka sawal pooch sakte hain? 💡",
-                "Bohot acha sawal! Main aapki madad karne ki puri koshish kar raha hoon. Kya aap mujhe thoda aur detail de sakte hain? 📝"
-            ];
-            return fallbacks[Math.floor(Math.random() * fallbacks.length)];
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
         }
 
-        function sendMessage() {
-            const text = userInput.value.trim();
-            if (!text || isProcessing) return;
-
-            addMessage(text, 'user');
-            userInput.value = '';
-            userInput.style.height = 'auto';
-            
-            isProcessing = true;
-            sendBtn.disabled = true;
-            showTyping();
-
-            // Simulate realistic thinking time (0.6 to 1.2 seconds)
-            const delay = Math.floor(Math.random() * 600) + 600;
-            setTimeout(() => {
-                removeTyping();
-                const response = getSmartResponse(text);
-                addMessage(response, 'ai');
-                isProcessing = false;
-                sendBtn.disabled = false;
-                userInput.focus();
-            }, delay);
+        function handleKeyDown(event) {
+            if (event.key === 'Enter' && !event.shiftKey) {
+                event.preventDefault();
+                sendMessage();
+            }
         }
 
-        // Auto-focus on load
+        function autoResize(textarea) {
+            textarea.style.height = 'auto';
+            textarea.style.height = Math.min(textarea.scrollHeight, 100) + 'px';
+        }
+
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.classList.add('active');
+            setTimeout(() => toast.classList.remove('active'), 3000);
+        }
+
         window.addEventListener('load', () => {
-            userInput.focus();
+            initializeAI();
         });
     </script>
 </body>
