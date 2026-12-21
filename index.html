@@ -79,6 +79,7 @@ if (info.initialGameState?.gameState.fleet)
     Object.assign(pilot_ts_1.pilot, info.initialGameState.gameState.fleet);
 const battle = new battle_ts_1.Battle(24, (score, stars) => {
     remix_ts_1.remix.gameOver(score, { levelIndex: ui.level, stars });
+    if (stars > 0) { ui.unlocked = Math.max(ui.unlocked, Math.min(100, ui.level + 1)); const progress = remix_ts_1.remix.info.levelBased.progress; progress.highestUnlockedLevel = ui.unlocked; remix_ts_1.remix.saveState(remix_ts_1.remix.info.initialGameState?.gameState || {}); }
     ui.show('end');
 });
 scene.add(battle.group);
@@ -110,10 +111,12 @@ const input = (0, controls_ts_1.controls)(ui);
 resize();
 window.addEventListener('resize', () => { resize(); ui.fit(); });
 ui.level = info.levelBased?.progress.currentLevelIndex ?? 1;
-ui.unlocked = 100;
+ui.unlocked = Math.max(1, Math.min(100, info.levelBased?.progress.highestUnlockedLevel || 1));
+ui.level = Math.min(ui.level, ui.unlocked);
 remix_ts_1.remix.onPlayAgain(data => {
     ui.level = data?.levelIndex ?? ui.level;
-    ui.unlocked = Math.max(ui.unlocked, ui.level, remix_ts_1.remix.info?.levelBased?.progress.highestUnlockedLevel ?? 1);
+    ui.unlocked = Math.max(1, Math.min(100, remix_ts_1.remix.info?.levelBased?.progress.highestUnlockedLevel ?? 1));
+    ui.level = Math.min(ui.level, ui.unlocked);
     ui.back = 'home';
     battle.start(ui.level);
     ui.show('battle');
@@ -3893,6 +3896,7 @@ class Battle {
         this.stage = (0, pilot_ts_1.sector)(level);
         this.level = level;
         this.wave = this.boss = this.clock = this.delay = this.score = this.salvage = this.miss = this.victories = this.intro = this.finishing = this.noticeTime = this.buff = this.special = this.double = this.magnet = this.inv = this.tilt = 0;
+        this.gunStacks = 1;
         this.guide = level === 1;
         this.won = false;
         this.hp = (0, pilot_ts_1.hull)();
@@ -3953,12 +3957,13 @@ class Battle {
     }
     bullet(x, y, vx, vy, type, dmg) { const m = (0, effects_ts_1.shot)(type); this.objects.add(m); m.position.set(x, y, .68); m.rotation.z = -Math.atan2(vx, vy); this.bolts.push({ x, y, vx, vy, m, dmg, type, age: 0 }); }
     shoot() {
-        const g = pilot_ts_1.pilot.gun, d = (0, pilot_ts_1.power)() * (this.double > 0 ? 2 : 1), x = this.x, y = this.y + 1.04;
+        const g = pilot_ts_1.pilot.gun, d = (0, pilot_ts_1.power)(), x = this.x, y = this.y + 1.04;
         this.gun = [.164, .173, .171, .185, .071][g];
         (0, audio_ts_1.sound)('slug', .125, g === 4 ? 1.47 : 1.12);
-        const angles = [[0], [0, 0], [-.052, 0, .052], [-.36, -.18, 0, .18, .36], [0]][g];
+        const baseAngles = [[0], [0, 0], [-.052, 0, .052], [-.36, -.18, 0, .18, .36], [0]][g];
+        const angles = this.gunStacks > 1 ? Array.from({length:this.gunStacks}, (_,i)=>(i-(this.gunStacks-1)/2)*.045) : baseAngles;
         angles.forEach((a, i) => {
-            const off = g === 1 ? (i - .5) * .88 : (i - (angles.length - 1) * .5) * .28;
+            const off = this.gunStacks === 1 && g === 1 ? (i - .5) * .88 : (i - (angles.length - 1) * .5) * .28;
             this.bullet(x + off, y, Math.sin(a) * 27, Math.cos(a) * 27, 0, d * [1, .76, .69, .65, 1][g]);
             this.fx.pulse(x + off, y, 0xffc284, .62, .092);
         });
@@ -4099,6 +4104,10 @@ class Battle {
     hit(e, d, x, y) {
         if (e.hp <= 0 || this.intro > 0 || e.age < 0)
             return;
+        if (e.k >= 3 && this.clock > (e.nextUpgradeDrop || 0) && Math.random() < .18) {
+            e.nextUpgradeDrop = this.clock + 4;
+            this.drop(6, e.x + .45, e.y - .4);
+        }
         const direct = e.broken && Math.abs(x - e.x) < e.r * .49;
         e.hp -= d * (direct ? 3 : 1);
         this.fx.spark(x, y, 3, .59);
@@ -4152,6 +4161,8 @@ class Battle {
             this.fx.blast(e.x, e.y, big ? 2.38 : e.r * .88, big);
             (0, audio_ts_1.sound)('break', big ? .8 : .55, big ? .66 : .98);
             this.drop(0, e.x, e.y);
+            // Bosses can also drop a shot upgrade when hit; ordinary kills sometimes drop one.
+            if (Math.random() < (big ? .85 : .24)) this.drop(6, e.x + .35, e.y + .15);
             if (Math.random() < (big ? 0.32 : 0.12)) this.drop(6, e.x - .55, e.y + .35);
             if (e.leader || big || this.victories % 4 === 0)
                 this.drop(e.leader ? 3 : big ? 5 : 1 + (Math.floor(this.victories / 4) + this.level * 3 + this.wave) % 8, e.x + .59, e.y - .48);
@@ -4180,8 +4191,10 @@ class Battle {
             this.shield = (0, pilot_ts_1.shields)();
         if (k === 5)
             this.hp = Math.min((0, pilot_ts_1.hull)(), this.hp + 50);
-        if (k === 6)
-            this.double = 12;
+        if (k === 6) {
+            this.gunStacks = Math.min(7, (this.gunStacks || 1) + 1);
+            this.message("SHOT POWER ×" + this.gunStacks, 1.5);
+        }
         if (k === 7)
             this.magnet = 8;
         if (k === 8) {
@@ -4215,7 +4228,7 @@ class Battle {
         this.gun -= dt;
         this.inv -= dt;
         this.buff -= dt;
-        this.double -= dt;
+        this.double = 0;
         this.magnet -= dt;
         const dx = this.tx - this.x, dy = this.ty - this.y, len = dist(dx, dy), s = 1 - Math.exp(-dt * (0, pilot_ts_1.velocity)() * 2.6);
         this.x += dx * s;
@@ -4597,7 +4610,7 @@ exports.weapons = ['Single', 'Double', 'Triple', 'Spread', 'Rapid'];
 exports.armCost = [0, 95, 260, 410, 630];
 exports.stats = ['Damage', 'Hull', 'Speed', 'Shield'];
 exports.bosses = ['Ram', 'Crown', 'Manta'];
-exports.pickups = ['Salvage', 'Laser', 'Plasma', 'Missiles', 'Shield', 'Repair', '2× Damage', 'Magnet', 'Nova bomb'];
+exports.pickups = ['Salvage', 'Laser', 'Plasma', 'Missiles', 'Shield', 'Repair', 'Shot upgrade', 'Magnet', 'Nova bomb'];
 exports.symbols = ['', 'L', 'P', 'M', '◇', '+', '2×', 'U', '✹'];
 exports.colors = [0xffb630, 0x36ddff, 0xee75ff, 0xff8252, 0x4aaaff, 0x60ffa0, 0xffcc48, 0x59edee, 0xff5645];
 exports.pilot = { coins: 0, ship: 0, owned: [0], skin: 0, paints: [0], gun: 0, guns: [0], up: [0, 0, 0, 0], high: {}, low: true, shake: false, sens: 1.2 };
@@ -4837,7 +4850,7 @@ class ConsoleUI {
             hud.innerHTML = bar('Settings') + `<div class="menu card">${rule('Flight controls')}${btn('sens', 'Drag &nbsp; ' + (pilot_ts_1.pilot.sens === 1 ? 'Precise' : pilot_ts_1.pilot.sens === 1.2 ? 'Normal' : 'Fast'))}${btn('shake', 'Camera shake &nbsp; ' + (pilot_ts_1.pilot.shake ? 'On' : 'Off'))}${btn('low', 'Graphics &nbsp; ' + (pilot_ts_1.pilot.low ? 'Battery saver' : 'High'))}<p>Drag anywhere to move. Lift to hold position. Your cannons fire automatically.</p>${btn('privacy', 'Privacy Policy', 'active')}</div>`;
         }
         else if (page === 'privacy') {
-            hud.innerHTML = bar('Privacy Policy') + `<div class="privacy-layout"><div class="card privacy-policy" tabindex="0" role="region" aria-label="Privacy policy text"><h3>Galaxy Fury 100</h3><p>Privacy Policy — scroll to read the full policy.</p><p>This game stores local progress on your device: unlocked ships, credits, upgrades, settings, scores and level progress. This is used to restore your game.</p><p>The game code does not request an account, name, email, contacts, camera, microphone or location. It does not include an advertising or analytics SDK in this game file.</p><p>The game loads its 3D library from jsDelivr when online. The CDN may receive standard connection data such as IP address and browser information under its own policies. The hosting app or platform may have separate data practices.</p><p>Progress is stored in the browser or WebView using IndexedDB. Clear app data in Android settings (or site data in your browser) to erase local progress. This cannot be undone. No account deletion is required by this game.</p><p>This game does not intentionally transmit saved progress to a game server. If the hosting app adds services, review its privacy policy too.</p><p>For privacy questions, contact the app publisher through its store listing.</p></div><div class="privacy-actions">${btn('copyPrivacy','Copy policy','active')}<span id="privacyCopyStatus" role="status" aria-live="polite"></span></div></div>`;
+            hud.innerHTML = bar('Privacy Policy') + `<div class="privacy-layout"><div class="card privacy-policy" tabindex="0" role="region" aria-label="Privacy policy text"><h3>Galaxy Fury 100</h3><p>Privacy Policy — scroll to read the full policy.</p><p>This game stores local progress on your device: unlocked ships, credits, upgrades, settings, scores and level progress. This is used to restore your game.</p><p>The game code does not request an account, name, email, contacts, camera, microphone or location. It does not include an advertising or analytics SDK in this game file.</p><p>Level unlocks and local scores are saved on this device. Shot upgrades are temporary for the current flight and are not sent to a server. The game uses its bundled 3D library when available. If an online library is loaded, its provider may receive standard connection data such as IP address and browser information. The hosting app or platform may have separate data practices.</p><p>Progress is stored in the browser or WebView using IndexedDB. Clear app data in Android settings (or site data in your browser) to erase local progress. This cannot be undone. No account deletion is required by this game.</p><p>This game does not intentionally transmit saved progress to a game server. If the hosting app adds services, review its privacy policy too.</p><p>For privacy questions, contact the app publisher through its store listing.</p></div><div class="privacy-actions">${btn('copyPrivacy','Copy policy','active')}<span id="privacyCopyStatus" role="status" aria-live="polite"></span></div></div>`;
         }
         else if (page === 'shop') {
             hud.innerHTML = bar('Shop') + `<div class="menu card">${rule('Fleet upgrades')}${pilot_ts_1.stats.map((n, i) => `<div class="shopline"><div><b>${n}</b> <small>+${[19, 20, 1.3, 14][i]}${i === 0 ? '%' : ''}</small><div>${Array.from({ length: 8 }, (_, j) => `<i class="pip ${j < pilot_ts_1.pilot.up[i] ? 'on' : ''}"></i>`).join('')}</div></div>${btn('up' + i, pilot_ts_1.pilot.up[i] >= 8 ? 'Max' : cash((0, pilot_ts_1.price)(i)), '', pilot_ts_1.pilot.up[i] >= 8)}</div>`).join('')}<p>Upgrades apply to all ten fighters.</p>${btn('hangar', (0, graphics_ts_1.icon)('hangar') + 'Ships & weapons', 'active')}</div>`;
@@ -4848,7 +4861,7 @@ class ConsoleUI {
         }
         else if (page === 'levels') {
             const stars = remix_ts_1.remix.info?.levelBased?.progress.levelStars || {};
-            hud.innerHTML = bar('Levels') + `<div class="menu">${rule('Sectors ' + (0, pilot_ts_1.pad)(20 * this.index + 1) + ' / ' + (0, pilot_ts_1.pad)(20 * this.index + 20))}<div class="grid">${Array.from({ length: 20 }, (_, i) => { const l = this.index * 20 + i + 1; return btn('level' + l, (0, pilot_ts_1.pad)(l) + `<small>${stars[l] ? '★'.repeat(stars[l]) : l % 5 === 0 ? 'BOSS' : l > this.unlocked ? 'LOCK' : 'FLY'}</small>`, this.level === l ? 'active' : '', l > this.unlocked); }).join('')}</div><div class="spread">${iconbtn('prev')}<small>${this.index + 1} / 5</small>${iconbtn('next')}</div></div>`;
+            hud.innerHTML = bar('Levels') + `<div class="menu">${rule('Sectors ' + (0, pilot_ts_1.pad)(20 * this.index + 1) + ' / ' + (0, pilot_ts_1.pad)(20 * this.index + 20))}<div class="grid">${Array.from({ length: 20 }, (_, i) => { const l = this.index * 20 + i + 1; return btn('level' + l, (0, pilot_ts_1.pad)(l) + `<small>${l > this.unlocked ? 'LOCK' : stars[l] ? '★'.repeat(stars[l]) : l % 5 === 0 ? 'BOSS' : 'FLY'}</small>`, this.level === l ? 'active' : '', l > this.unlocked); }).join('')}</div><div class="spread">${iconbtn('prev')}<small>${this.index + 1} / 5</small>${iconbtn('next')}</div></div>`;
         }
         else
             hud.innerHTML = '';
@@ -4886,11 +4899,12 @@ class ConsoleUI {
             return;
         if (this.page === 'end') {
             if (a === 'resultNext') {
-                this.level = Math.min(100, this.level + 1);
+                if (! (remix_ts_1.remix.info.lastResult.stars > 0)) return;
+                this.level = Math.min(this.unlocked, this.level + 1);
                 a = 'play';
             }
             else if (a === 'home') {
-                this.level = remix_ts_1.remix.info.levelBased.progress.currentLevelIndex;
+                this.level = Math.min(this.unlocked, remix_ts_1.remix.info.levelBased.progress.currentLevelIndex);
                 a = 'home';
             }
             else if (a !== 'restart')
@@ -4931,7 +4945,8 @@ class ConsoleUI {
             }
         }
         if (a.startsWith('level') && a !== 'levels') {
-            this.level = +a.slice(5);
+            const requested = Number(a.slice(5)); if (!Number.isInteger(requested) || requested < 1 || requested > this.unlocked) return;
+            this.level = requested;
             a = 'play';
         }
         if (a === 'play' || a === 'restart') {
@@ -5028,7 +5043,7 @@ class ConsoleUI {
             msg.className = 'message';
             set('msg', b.noticeTime > 0 && !b.finishing ? b.notice : '');
         }
-        set('buff', [[b.buff, b.special], [b.magnet, 7], [b.double, 6]].filter(a => a[0] > 0).map(([v, i]) => pilot_ts_1.pickups[i] + ' ' + Math.ceil(v) + 's').join('  •  '));
+        set('buff', [[b.buff, b.special], [b.magnet, 7]].filter(a => a[0] > 0).map(([v, i]) => pilot_ts_1.pickups[i] + ' ' + Math.ceil(v) + 's').join('  •  '));
     }
 }
 exports.ConsoleUI = ConsoleUI;
